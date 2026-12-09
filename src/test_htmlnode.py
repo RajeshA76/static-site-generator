@@ -1,14 +1,8 @@
 import unittest
-from htmlnode import HTMLNode,LeafNode
+from htmlnode import HTMLNode,LeafNode,ParentNode
 
 
-"""
-An HTMLNode without a tag will just render as raw text
-An HTMLNode without a value will be assumed to have children
-An HTMLNode without children will be assumed to have a value
-An HTMLNode without props simply won't have any attributes
 
-"""
 
 class TestHTMLNode(unittest.TestCase):
     def test_empty_tag(self):
@@ -72,8 +66,85 @@ class TestLeafNode(unittest.TestCase):
         self.assertIsNone(node.tag)
         self.assertEqual(node.to_html(),node.value)
 
+class TestParentNode(unittest.TestCase):
 
-        
+
+    def test_empty_tag(self):
+        child = LeafNode(tag="p",value="no tag in this text")
+        node = ParentNode(tag=None,children=[child])
+        self.assertIsNone(node.tag)
+        with self.assertRaises(ValueError):
+            node.to_html()
+
+    def test_empty_children(self):
+        node =  ParentNode(tag="h1",children=[])
+        with self.assertRaises(ValueError):
+            node.to_html()
+
+    def test_value(self):
+        with self.assertRaises(TypeError):
+            node = ParentNode(tag="h1",value="this is the heading tag")
+
+    def test_to_html_with_children(self):
+        child_node = LeafNode("span", "child")
+        parent_node = ParentNode("div", [child_node])
+        self.assertEqual(parent_node.to_html(), "<div><span>child</span></div>")
+
+
+    def test_to_html_with_grandchildren(self):
+        grandchild_node = LeafNode("b", "grandchild")
+        child_node = ParentNode("span", [grandchild_node])
+        parent_node = ParentNode("div", [child_node])
+        self.assertEqual(
+            parent_node.to_html(),
+            "<div><span><b>grandchild</b></span></div>",
+    )
+
+    def test_to_html_with_props(self):
+        child_node = LeafNode("span", "child")
+        parent_node = ParentNode("div", [child_node], {"class": "container"})
+        self.assertEqual(
+            parent_node.to_html(),
+            '<div class="container"><span>child</span></div>',
+        )
+
+    def test_to_html_with_multiple_props(self):
+        child_node = LeafNode("span", "child")
+        parent_node = ParentNode("div", [child_node], {"class": "container", "id": "main"})
+        self.assertEqual(
+            parent_node.to_html(),
+            '<div class="container" id="main"><span>child</span></div>',
+        )
+
+    def test_to_html_with_empty_props_dict(self):
+        child_node = LeafNode("span", "child")
+        parent_node = ParentNode("div", [child_node], {})
+        self.assertEqual(parent_node.to_html(), "<div><span>child</span></div>")
+
+    def test_to_html_with_props_on_parent_and_child(self):
+        child_node = LeafNode("a", "link", {"href": "https://www.google.com"})
+        parent_node = ParentNode("p", [child_node], {"class": "intro"})
+        self.assertEqual(
+            parent_node.to_html(),
+            '<p class="intro"><a href="https://www.google.com">link</a></p>',
+        )
+
+    def test_to_html_with_props_on_nested_parents(self):
+        grandchild_node = LeafNode("b", "grandchild")
+        child_node = ParentNode("span", [grandchild_node], {"class": "inner"})
+        parent_node = ParentNode("div", [child_node], {"class": "outer"})
+        self.assertEqual(
+            parent_node.to_html(),
+            '<div class="outer"><span class="inner"><b>grandchild</b></span></div>',
+        )
+
+    def test_props_do_not_leak_to_children(self):
+        child_node = LeafNode("span", "child")
+        parent_node = ParentNode("div", [child_node], {"class": "container"})
+        self.assertEqual(child_node.to_html(), "<span>child</span>")
+        self.assertIsNone(child_node.props)
+        self.assertEqual(parent_node.props_to_html(), ' class="container"')
+
 
 
 
